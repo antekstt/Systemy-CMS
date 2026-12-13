@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>TECH-SERWIS</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <header>
+        <h1>TECH-SERWIS</h1>
+    </header>
+
+    <main>
+        <h2>Kalkulator kosztów naprawy</h2>
+        <form onsubmit="return false;">
+            <label for="klient">Imię i nazwisko klienta</label>
+            <input type="text" id="klient" value="Jan Kowalski">
+
+            <p>Wybierz usługi</p>
+            <label class="opcja"><input type="checkbox" id="diagnostyka" checked> Diagnostyka 50 zł</label>
+            <label class="opcja"><input type="checkbox" id="instalacja"> Instalacja systemu 120 zł</label>
+            <label class="opcja"><input type="checkbox" id="wirusy"> Usuwanie wirusów 80 zł</label>
+            <label class="opcja"><input type="checkbox" id="czyszczenie"> Czyszczenie komputera 70 zł</label>
+            <label class="opcja"><input type="checkbox" id="router"> Konfiguracja routera 100 zł</label>
+
+            <label for="liczba">Liczba komputerów</label>
+            <input type="number" id="liczba" value="1" min="1">
+
+            <div class="wiersz">
+                Tryb:
+                <label><input type="radio" name="tryb" value="standard" checked> standardowy</label>
+                <label><input type="radio" name="tryb" value="ekspres"> ekspresowy</label>
+            </div>
+
+            <label class="opcja"><input type="checkbox" id="dojazd"> Dojazd do klienta (+40 zł)</label>
+
+            <button type="button" onclick="oblicz()">Oblicz koszt usług</button>
+        </form>
+
+        <p id="wynik">Łączna kwota: 50,00 zł</p>
+    </main>
+
+    <footer>
+        <p>TECH-SERWIS &copy; 2026</p>
+    </footer>
+</body>
+</html>
