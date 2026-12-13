@@ -1,0 +1,120 @@
+Ćwiczenie 4: Podstawy MySQL (baza: szkola.sql)
+
+Zadanie 1 (Łatwy - Podstawowe zapytania SELECT):
+- kw1: SELECT * FROM uczniowie;
+- kw2: SELECT imie, nazwisko FROM uczniowie;
+- kw3: SELECT * FROM uczniowie WHERE klasa = '2B';
+- kw4: SELECT * FROM uczniowie ORDER BY nazwisko ASC;
+- kw5: SELECT * FROM uczniowie LIMIT 5;
+
+Zadanie 2 (Łatwy - Filtrowanie i wyszukiwanie):
+- kw1: SELECT * FROM uczniowie WHERE data_urodzenia > '2008-12-31';
+- kw2: SELECT * FROM uczniowie WHERE nazwisko LIKE '%a%';
+- kw3: SELECT * FROM nauczyciele WHERE przedmiot = 'Matematyka';
+- kw4: SELECT * FROM oceny WHERE ocena > 3;
+- kw5: SELECT * FROM oceny WHERE data >= DATE_SUB(CURDATE(), INTERVAL 30 DAY);
+
+Zadanie 3 (Średni - Dodawanie i modyfikacja):
+- kw1: INSERT INTO uczniowie (imie, nazwisko, klasa, data_urodzenia) VALUES ('Antoni', 'Styczeń', '3A', '2009-10-30');
+- kw2: INSERT INTO nauczyciele (imie, nazwisko, przedmiot) VALUES ('Marek', 'Nowakowski', 'Informatyka');
+- kw3: INSERT INTO przedmioty (nazwa, nauczyciel_id) SELECT 'Programowanie', id FROM nauczyciele WHERE imie = 'Marek' AND nazwisko = 'Nowakowski' LIMIT 1;
+- kw4: UPDATE uczniowie SET klasa = '4A' WHERE imie = 'Antoni' AND nazwisko = 'Styczeń';
+- kw5: INSERT INTO oceny (uczen_id, przedmiot_id, ocena, data) VALUES ((SELECT id FROM uczniowie WHERE imie = 'Antoni' AND nazwisko = 'Styczeń' LIMIT 1), (SELECT id FROM przedmioty WHERE nazwa = 'Programowanie' LIMIT 1), 6, CURDATE());
+
+Zadanie 4 (Średni - Zapytania z JOIN):
+- kw1: SELECT u.imie, u.nazwisko, o.ocena, o.data FROM oceny o INNER JOIN uczniowie u ON o.uczen_id = u.id;
+- kw2: SELECT p.nazwa AS przedmiot, o.ocena, o.data FROM oceny o INNER JOIN przedmioty p ON o.przedmiot_id = p.id;
+- kw3: SELECT u.imie AS uczen_imie, u.nazwisko AS uczen_nazwisko, p.nazwa AS przedmiot, o.ocena, o.data, n.imie AS nauczyciel_imie, n.nazwisko AS nauczyciel_nazwisko FROM oceny o INNER JOIN uczniowie u ON o.uczen_id = u.id INNER JOIN przedmioty p ON o.przedmiot_id = p.id INNER JOIN nauczyciele n ON p.nauczyciel_id = n.id;
+- kw4: SELECT u.imie, u.nazwisko, p.nazwa AS przedmiot, o.ocena, o.data FROM oceny o INNER JOIN uczniowie u ON o.uczen_id = u.id INNER JOIN przedmioty p ON o.przedmiot_id = p.id WHERE u.id = 1;
+- kw5: SELECT u.imie, u.nazwisko, p.nazwa AS przedmiot, o.ocena, o.data FROM oceny o INNER JOIN uczniowie u ON o.uczen_id = u.id INNER JOIN przedmioty p ON o.przedmiot_id = p.id WHERE p.nazwa = 'Matematyka';
+
+Zadanie 5 (Średni - Funkcje agregujące i GROUP BY):
+- kw1: SELECT u.id, u.imie, u.nazwisko, ROUND(AVG(o.ocena), 2) AS srednia_ocen FROM uczniowie u LEFT JOIN oceny o ON u.id = o.uczen_id GROUP BY u.id, u.imie, u.nazwisko;
+- kw2: SELECT p.id, p.nazwa AS przedmiot, COUNT(o.id) AS liczba_ocen FROM przedmioty p LEFT JOIN oceny o ON p.id = o.przedmiot_id GROUP BY p.id, p.nazwa;
+- kw3: SELECT u.id, u.imie, u.nazwisko, MAX(o.ocena) AS najwyzsza_ocena FROM uczniowie u LEFT JOIN oceny o ON u.id = o.uczen_id GROUP BY u.id, u.imie, u.nazwisko;
+- kw4: SELECT u.klasa, ROUND(AVG(o.ocena), 2) AS srednia_klasy FROM uczniowie u INNER JOIN oceny o ON u.id = o.uczen_id GROUP BY u.klasa;
+- kw5: SELECT n.id, n.imie, n.nazwisko, COUNT(p.id) AS liczba_przedmiotow FROM nauczyciele n LEFT JOIN przedmioty p ON n.id = p.nauczyciel_id GROUP BY n.id, n.imie, n.nazwisko;
+
+Zadanie 6 (Trudny - Zaawansowane zapytania):
+- kw1: SELECT u.id, u.imie, u.nazwisko, ROUND(AVG(o.ocena), 2) AS srednia FROM uczniowie u INNER JOIN oceny o ON u.id = o.uczen_id GROUP BY u.id, u.imie, u.nazwisko HAVING AVG(o.ocena) > 4.5;
+- kw2: SELECT n.* FROM nauczyciele n LEFT JOIN przedmioty p ON n.id = p.nauczyciel_id WHERE p.id IS NULL;
+- kw3: SELECT u.id, u.imie, u.nazwisko, ROUND(AVG(o.ocena), 2) AS srednia FROM uczniowie u INNER JOIN oceny o ON u.id = o.uczen_id GROUP BY u.id, u.imie, u.nazwisko ORDER BY srednia DESC LIMIT 3;
+- kw4: SELECT ocena, COUNT(DISTINCT uczen_id) AS liczba_uczniow FROM oceny GROUP BY ocena ORDER BY ocena ASC;
+- kw5: SELECT p.* FROM przedmioty p LEFT JOIN oceny o ON p.id = o.przedmiot_id WHERE o.id IS NULL;
+- kw6: SELECT u.klasa, ROUND(AVG(o.ocena), 2) AS srednia_klasy FROM uczniowie u INNER JOIN oceny o ON u.id = o.uczen_id GROUP BY u.klasa ORDER BY srednia_klasy DESC;
+
+Zadanie 7 (Trudny - Tworzenie własnej bazy: biblioteka):
+- kw1 (Tworzenie bazy i tabel):
+CREATE DATABASE IF NOT EXISTS biblioteka CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE biblioteka;
+
+CREATE TABLE ksiazki (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    tytul VARCHAR(150) NOT NULL,
+    autor VARCHAR(100) NOT NULL,
+    rok_wydania INT NOT NULL,
+    isbn VARCHAR(20) NOT NULL UNIQUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE czytelnicy (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    imie VARCHAR(50) NOT NULL,
+    nazwisko VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    data_rejestracji DATE NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE wypozyczenia (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    ksiazka_id INT NOT NULL,
+    czytelnik_id INT NOT NULL,
+    data_wypozyczenia DATE NOT NULL,
+    data_zwrotu DATE NULL,
+    FOREIGN KEY (ksiazka_id) REFERENCES ksiazki(id),
+    FOREIGN KEY (czytelnik_id) REFERENCES czytelnicy(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+- kw2 (Wstawienie przykładowych danych):
+INSERT INTO ksiazki (tytul, autor, rok_wydania, isbn) VALUES
+('Lalka', 'Bolesław Prus', 1890, '978-83-01-00001-1'),
+('Pan Tadeusz', 'Adam Mickiewicz', 1834, '978-83-01-00002-8'),
+('Wiedźmin: Ostatnie życzenie', 'Andrzej Sapkowski', 1993, '978-83-01-00003-5'),
+('Zbrodnia i kara', 'Fiodor Dostojewski', 1866, '978-83-01-00004-2'),
+('Hobbit', 'J.R.R. Tolkien', 1937, '978-83-01-00005-9');
+
+INSERT INTO czytelnicy (imie, nazwisko, email, data_rejestracji) VALUES
+('Jan', 'Kowalski', 'jan.kowalski@example.com', '2024-01-10'),
+('Anna', 'Nowak', 'anna.nowak@example.com', '2024-02-14'),
+('Piotr', 'Wiśniewski', 'piotr.wisniewski@example.com', '2024-03-05'),
+('Maria', 'Wójcik', 'maria.wojcik@example.com', '2024-04-20'),
+('Tomasz', 'Kowalczyk', 'tomasz.kowalczyk@example.com', '2024-05-12');
+
+INSERT INTO wypozyczenia (ksiazka_id, czytelnik_id, data_wypozyczenia, data_zwrotu) VALUES
+(1, 1, '2024-10-01', '2024-10-15'),
+(3, 1, '2024-11-05', NULL),
+(3, 2, '2024-09-10', '2024-09-25'),
+(2, 3, '2024-11-12', NULL),
+(5, 4, '2024-10-20', '2024-11-02'),
+(3, 5, '2024-10-01', '2024-10-14');
+
+- kw3 (Aktualnie wypożyczone książki):
+SELECT k.tytul, k.autor, c.imie, c.nazwisko, w.data_wypozyczenia
+FROM wypozyczenia w
+INNER JOIN ksiazki k ON w.ksiazka_id = k.id
+INNER JOIN czytelnicy c ON w.czytelnik_id = c.id
+WHERE w.data_zwrotu IS NULL;
+
+- kw4 (Historia wypożyczeń konkretnego czytelnika, np. ID=1):
+SELECT c.imie, c.nazwisko, k.tytul, w.data_wypozyczenia, w.data_zwrotu
+FROM wypozyczenia w
+INNER JOIN czytelnicy c ON w.czytelnik_id = c.id
+INNER JOIN ksiazki k ON w.ksiazka_id = k.id
+WHERE c.id = 1
+ORDER BY w.data_wypozyczenia DESC;
+
+- kw5 (Najpopularniejsze książki):
+SELECT k.id, k.tytul, k.autor, COUNT(w.id) AS liczba_wypozyczen
+FROM ksiazki k
+LEFT JOIN wypozyczenia w ON k.id = w.ksiazka_id
+GROUP BY k.id, k.tytul, k.autor
+ORDER BY liczba_wypozyczen DESC;

@@ -1,0 +1,16 @@
+Ćwiczenie 12: Różnice między JOIN w MySQL
+
+Zadanie 1 (Łatwy - Analiza danych: tabele uczniowie(id, imie, klasa_id) i klasy(id, nazwa, wychowawca)):
+- kw1: SELECT u.id, u.imie, k.nazwa AS klasa, k.wychowawca FROM uczniowie u LEFT JOIN klasy k ON u.klasa_id = k.id;
+- kw2: SELECT u.id, u.imie, k.nazwa AS klasa, k.wychowawca FROM uczniowie u INNER JOIN klasy k ON u.klasa_id = k.id;
+- kw3: SELECT k.id, k.nazwa AS klasa, k.wychowawca, u.imie FROM uczniowie u RIGHT JOIN klasy k ON u.klasa_id = k.id;
+- kw4: SELECT u.id, u.imie FROM uczniowie u LEFT JOIN klasy k ON u.klasa_id = k.id WHERE k.id IS NULL;
+- kw5: SELECT k.id, k.nazwa AS klasa, k.wychowawca FROM uczniowie u RIGHT JOIN klasy k ON u.klasa_id = k.id WHERE u.id IS NULL;
+
+Zadanie 2 (Średni - Prawdziwy przypadek: system sklepu internetowego):
+-- Założone tabele: zamowienia(id, klient_id, data_zamowienia), klienci(id, imie, nazwisko), produkty(id, nazwa, kategoria_id), kategorie(id, nazwa)
+- kw1: SELECT z.*, k.imie, k.nazwisko FROM zamowienia z LEFT JOIN klienci k ON z.klient_id = k.id;
+- kw2: SELECT k.id, k.imie, k.nazwisko, z.id AS zamowienie_id, z.data_zamowienia FROM klienci k LEFT JOIN zamowienia z ON k.id = z.klient_id;
+- kw3: SELECT p.id, p.nazwa AS produkt, k.nazwa AS kategoria FROM produkty p LEFT JOIN kategorie k ON p.kategoria_id = k.id;
+- kw4: SELECT k.* FROM klienci k LEFT JOIN zamowienia z ON k.id = z.klient_id WHERE z.id IS NULL;
+- kw5: SELECT k.* FROM kategorie k LEFT JOIN produkty p ON k.id = p.kategoria_id WHERE p.id IS NULL;

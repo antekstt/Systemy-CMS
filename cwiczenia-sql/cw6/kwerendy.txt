@@ -1,0 +1,107 @@
+Ćwiczenie 6: JOIN w MySQL (baza: szkola2.sql)
+
+Zadanie 1 (Łatwy - Podstawowe JOIN):
+- kw1: SELECT u.id, u.imie, u.nazwisko, k.nazwa AS klasa FROM uczniowie u INNER JOIN klasy k ON u.klasa = k.nazwa;
+- kw2: SELECT u.imie, u.nazwisko, p.nazwa AS przedmiot, o.ocena, o.data FROM oceny o INNER JOIN uczniowie u ON o.uczen_id = u.id INNER JOIN przedmioty p ON o.przedmiot_id = p.id;
+- kw3: SELECT n.imie, n.nazwisko, p.nazwa AS przedmiot FROM nauczyciele n INNER JOIN przedmioty p ON n.id = p.nauczyciel_id;
+- kw4: SELECT DISTINCT u.id, u.imie, u.nazwisko, u.klasa FROM uczniowie u INNER JOIN oceny o ON u.id = o.uczen_id INNER JOIN przedmioty p ON o.przedmiot_id = p.id WHERE p.nazwa = 'Matematyka';
+
+Zadanie 2 (Łatwy - LEFT JOIN i RIGHT JOIN):
+- kw1: SELECT u.id, u.imie, u.nazwisko, u.klasa FROM uczniowie u LEFT JOIN oceny o ON u.id = o.uczen_id WHERE o.id IS NULL;
+- kw2: SELECT p.id, p.nazwa AS przedmiot, n.imie, n.nazwisko FROM przedmioty p LEFT JOIN nauczyciele n ON p.nauczyciel_id = n.id;
+- kw3: SELECT n.id, n.imie, n.nazwisko, p.nazwa AS przedmiot FROM przedmioty p RIGHT JOIN nauczyciele n ON p.nauczyciel_id = n.id;
+- kw4: SELECT p.id, p.nazwa AS przedmiot FROM przedmioty p LEFT JOIN oceny o ON p.id = o.przedmiot_id WHERE o.id IS NULL;
+
+Zadanie 3 (Średni - Łączenie wielu tabel):
+- kw1: SELECT u.imie AS uczen_imie, u.nazwisko AS uczen_nazwisko, u.klasa, p.nazwa AS przedmiot, o.ocena, o.data, n.imie AS nauczyciel_imie, n.nazwisko AS nauczyciel_nazwisko FROM uczniowie u INNER JOIN oceny o ON u.id = o.uczen_id INNER JOIN przedmioty p ON o.przedmiot_id = p.id INNER JOIN nauczyciele n ON p.nauczyciel_id = n.id;
+- kw2: SELECT u.id, u.imie, u.nazwisko, p.nazwa AS przedmiot, ROUND(AVG(o.ocena), 2) AS srednia FROM uczniowie u INNER JOIN oceny o ON u.id = o.uczen_id INNER JOIN przedmioty p ON o.przedmiot_id = p.id GROUP BY u.id, u.imie, u.nazwisko, p.id, p.nazwa ORDER BY u.nazwisko, p.nazwa;
+- kw3: SELECT k.nazwa AS klasa, ROUND(AVG(o.ocena), 2) AS srednia_klasy FROM klasy k INNER JOIN uczniowie u ON k.nazwa = u.klasa INNER JOIN oceny o ON u.id = o.uczen_id GROUP BY k.id, k.nazwa ORDER BY srednia_klasy DESC;
+- kw4: SELECT n.id, n.imie, n.nazwisko, COUNT(DISTINCT o.uczen_id) AS liczba_uczniow FROM nauczyciele n LEFT JOIN przedmioty p ON n.id = p.nauczyciel_id LEFT JOIN oceny o ON p.id = o.przedmiot_id GROUP BY n.id, n.imie, n.nazwisko ORDER BY liczba_uczniow DESC;
+
+Zadanie 4 (Średni - SELF JOIN i CROSS JOIN):
+- kw1: SELECT u1.imie AS uczen1_imie, u1.nazwisko AS uczen1_nazwisko, u2.imie AS uczen2_imie, u2.nazwisko AS uczen2_nazwisko, u1.klasa FROM uczniowie u1 INNER JOIN uczniowie u2 ON u1.klasa = u2.klasa AND u1.id < u2.id ORDER BY u1.klasa, u1.nazwisko, u2.nazwisko;
+- kw2: SELECT k.nazwa AS klasa, p.nazwa AS przedmiot FROM klasy k CROSS JOIN przedmioty p ORDER BY k.nazwa, p.nazwa;
+- kw3:
+SELECT s1.imie AS uczen1_imie, s1.nazwisko AS uczen1_nazwisko,
+       s2.imie AS uczen2_imie, s2.nazwisko AS uczen2_nazwisko,
+       s1.srednia
+FROM (
+    SELECT u.id, u.imie, u.nazwisko, ROUND(AVG(o.ocena), 2) AS srednia
+    FROM uczniowie u
+    INNER JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko
+) s1
+INNER JOIN (
+    SELECT u.id, u.imie, u.nazwisko, ROUND(AVG(o.ocena), 2) AS srednia
+    FROM uczniowie u
+    INNER JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko
+) s2 ON s1.srednia = s2.srednia AND s1.id < s2.id
+ORDER BY s1.srednia DESC;
+
+- kw4:
+SELECT u.id, u.imie, u.nazwisko, u.klasa, m.miesiac, m.nazwa_miesiaca
+FROM uczniowie u
+CROSS JOIN (
+    SELECT 1 AS miesiac, 'Styczeń' AS nazwa_miesiaca UNION ALL
+    SELECT 2, 'Luty' UNION ALL
+    SELECT 3, 'Marzec' UNION ALL
+    SELECT 4, 'Kwiecień' UNION ALL
+    SELECT 5, 'Maj' UNION ALL
+    SELECT 6, 'Czerwiec' UNION ALL
+    SELECT 7, 'Lipiec' UNION ALL
+    SELECT 8, 'Sierpień' UNION ALL
+    SELECT 9, 'Wrzesień' UNION ALL
+    SELECT 10, 'Październik' UNION ALL
+    SELECT 11, 'Listopad' UNION ALL
+    SELECT 12, 'Grudzień'
+) m
+ORDER BY u.nazwisko, u.imie, m.miesiac;
+
+Zadanie 5 (Trudny - Analiza danych z JOIN):
+- kw1:
+SELECT DISTINCT u.id, u.imie, u.nazwisko, u.klasa, o.ocena, sk.srednia_klasy
+FROM uczniowie u
+INNER JOIN oceny o ON u.id = o.uczen_id
+INNER JOIN (
+    SELECT u2.klasa, ROUND(AVG(o2.ocena), 2) AS srednia_klasy
+    FROM uczniowie u2
+    INNER JOIN oceny o2 ON u2.id = o2.uczen_id
+    GROUP BY u2.klasa
+) sk ON u.klasa = sk.klasa
+WHERE o.ocena > sk.srednia_klasy
+ORDER BY u.klasa, u.nazwisko;
+
+- kw2:
+SELECT n.id, n.imie, n.nazwisko, p.nazwa AS przedmiot, ROUND(AVG(o.ocena), 2) AS srednia_ocen
+FROM nauczyciele n
+LEFT JOIN przedmioty p ON n.id = p.nauczyciel_id
+LEFT JOIN oceny o ON p.id = o.przedmiot_id
+GROUP BY n.id, n.imie, n.nazwisko, p.id, p.nazwa
+ORDER BY n.nazwisko, p.nazwa;
+
+- kw3:
+SELECT p1.nazwa AS przedmiot1, ROUND(p1.srednia, 2) AS srednia1,
+       p2.nazwa AS przedmiot2, ROUND(p2.srednia, 2) AS srednia2,
+       ROUND(ABS(p1.srednia - p2.srednia), 2) AS roznica
+FROM (
+    SELECT p.id, p.nazwa, AVG(o.ocena) AS srednia
+    FROM przedmioty p
+    INNER JOIN oceny o ON p.id = o.przedmiot_id
+    GROUP BY p.id, p.nazwa
+) p1
+INNER JOIN (
+    SELECT p.id, p.nazwa, AVG(o.ocena) AS srednia
+    FROM przedmioty p
+    INNER JOIN oceny o ON p.id = o.przedmiot_id
+    GROUP BY p.id, p.nazwa
+) p2 ON p1.id < p2.id AND ABS(p1.srednia - p2.srednia) <= 0.25
+ORDER BY roznica ASC;
+
+- kw4:
+SELECT DATE_FORMAT(o.data, '%Y-%m') AS miesiac,
+       COUNT(o.id) AS liczba_ocen,
+       ROUND(AVG(o.ocena), 2) AS srednia_ocen
+FROM oceny o
+GROUP BY DATE_FORMAT(o.data, '%Y-%m')
+ORDER BY miesiac ASC;

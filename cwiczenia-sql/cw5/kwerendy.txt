@@ -1,0 +1,491 @@
+Ćwiczenie 5: Zaawansowane MySQL (baza: szkola.sql)
+
+Zadanie 1 (Średni - Podzapytania skorelowane):
+- kw1:
+SELECT DISTINCT u.id, u.imie, u.nazwisko, u.klasa
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+WHERE o.ocena > (
+    SELECT AVG(o2.ocena)
+    FROM oceny o2
+    JOIN uczniowie u2 ON o2.uczen_id = u2.id
+    WHERE u2.klasa = u.klasa
+);
+
+- kw2:
+SELECT p.id, p.nazwa, ROUND(AVG(o.ocena), 2) AS srednia_przedmiotu
+FROM przedmioty p
+JOIN oceny o ON p.id = o.przedmiot_id
+GROUP BY p.id, p.nazwa
+HAVING AVG(o.ocena) > (SELECT AVG(ocena) FROM oceny);
+
+- kw3:
+SELECT n.id, n.imie, n.nazwisko,
+    ROUND(IFNULL(AVG(CASE WHEN stat.srednia > 4.0 THEN 100.0 ELSE 0.0 END), 0), 2) AS procent_uczniow_powyzej_4
+FROM nauczyciele n
+LEFT JOIN (
+    SELECT p.nauczyciel_id, o.uczen_id, AVG(o.ocena) AS srednia
+    FROM oceny o
+    JOIN przedmioty p ON o.przedmiot_id = p.id
+    GROUP BY p.nauczyciel_id, o.uczen_id
+) AS stat ON n.id = stat.nauczyciel_id
+GROUP BY n.id, n.imie, n.nazwisko;
+
+- kw4:
+SELECT u.id, u.imie, u.nazwisko, u.klasa, COUNT(o.id) AS liczba_ocen
+FROM uczniowie u
+LEFT JOIN oceny o ON u.id = o.uczen_id
+GROUP BY u.id, u.imie, u.nazwisko, u.klasa
+HAVING COUNT(o.id) > (
+    SELECT COUNT(o2.id) * 1.0 / COUNT(DISTINCT u2.id)
+    FROM uczniowie u2
+    LEFT JOIN oceny o2 ON u2.id = o2.uczen_id
+    WHERE u2.klasa = u.klasa
+);
+
+Zadanie 2 (Średni - Funkcje okna):
+- kw1:
+WITH RankingKlas AS (
+    SELECT
+        u.klasa,
+        u.imie,
+        u.nazwisko,
+        ROUND(AVG(o.ocena), 2) AS srednia,
+        DENSE_RANK() OVER (PARTITION BY u.klasa ORDER BY AVG(o.ocena) DESC) AS pozycja
+    FROM uczniowie u
+    JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.klasa, u.imie, u.nazwisko
+)
+SELECT klasa, pozycja, imie, nazwisko, srednia
+FROM RankingKlas
+WHERE pozycja <= 3
+ORDER BY klasa, pozycja;
+
+- kw2:
+SELECT
+    u.id,
+    u.imie,
+    u.nazwisko,
+    u.klasa,
+    ROUND(AVG(o.ocena), 2) AS srednia_ucznia,
+    ROUND(SUM(SUM(o.ocena)) OVER (PARTITION BY u.klasa) / SUM(COUNT(o.ocena)) OVER (PARTITION BY u.klasa), 2) AS srednia_klasy,
+    ROUND(AVG(o.ocena) - (SUM(SUM(o.ocena)) OVER (PARTITION BY u.klasa) / SUM(COUNT(o.ocena)) OVER (PARTITION BY u.klasa)), 2) AS roznica
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+GROUP BY u.id, u.imie, u.nazwisko, u.klasa
+ORDER BY u.klasa, roznica DESC;
+
+- kw3:
+SELECT
+    u.imie,
+    u.nazwisko,
+    o.data,
+    o.ocena,
+    LAG(o.ocena) OVER (PARTITION BY u.id ORDER BY o.data, o.id) AS poprzednia_ocena,
+    LEAD(o.ocena) OVER (PARTITION BY u.id ORDER BY o.data, o.id) AS nastepna_ocena
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+ORDER BY u.nazwisko, o.data, o.id;
+
+- kw4:
+SELECT
+    u.imie,
+    u.nazwisko,
+    o.data,
+    o.ocena,
+    SUM(o.ocena) OVER (PARTITION BY u.id ORDER BY o.data, o.id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS suma_narastajaca
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+ORDER BY u.nazwisko, o.data, o.id;
+
+Zadanie 3 (Trudny - Zaawansowana analiza):
+- kw1:
+WITH PonumerowaneOceny AS (
+    SELECT
+        o.uczen_id,
+        o.ocena,
+        ROW_NUMBER() OVER (PARTITION BY o.uczen_id ORDER BY o.data DESC, o.id DESC) AS rn
+    FROM oceny o
+),
+Trendy AS (
+    SELECT
+        u.id,
+        u.imie,
+        u.nazwisko,
+        ROUND(AVG(CASE WHEN po.rn <= 3 THEN po.ocena END), 2) AS srednia_ostatnie_3,
+        ROUND(AVG(CASE WHEN po.rn > 3 THEN po.ocena END), 2) AS srednia_wczesniejsze
+    FROM uczniowie u
+    JOIN PonumerowaneOceny po ON u.id = po.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko
+)
+SELECT
+    imie,
+    nazwisko,
+    srednia_ostatnie_3,
+    srednia_wczesniejsze,
+    CASE
+        WHEN srednia_wczesniejsze IS NULL THEN 'Za mało danych'
+        WHEN srednia_ostatnie_3 > srednia_wczesniejsze THEN 'Rosną'
+        WHEN srednia_ostatnie_3 < srednia_wczesniejsze THEN 'Spadają'
+        ELSE 'Stabilne'
+    END AS trend
+FROM Trendy;
+
+- kw2:
+SELECT DISTINCT
+    u1.imie AS uczen1_imie,
+    u1.nazwisko AS uczen1_nazwisko,
+    u2.imie AS uczen2_imie,
+    u2.nazwisko AS uczen2_nazwisko,
+    p.nazwa AS przedmiot,
+    o1.ocena AS wspolna_ocena
+FROM oceny o1
+JOIN oceny o2 ON o1.przedmiot_id = o2.przedmiot_id AND o1.ocena = o2.ocena AND o1.uczen_id < o2.uczen_id
+JOIN uczniowie u1 ON o1.uczen_id = u1.id
+JOIN uczniowie u2 ON o2.uczen_id = u2.id
+JOIN przedmioty p ON o1.przedmiot_id = p.id
+ORDER BY u1.nazwisko, u2.nazwisko, p.nazwa;
+
+- kw3:
+SELECT
+    RANK() OVER (ORDER BY AVG(o.ocena) ASC) AS ranking_trudnosci,
+    p.nazwa AS przedmiot,
+    ROUND(AVG(o.ocena), 2) AS srednia_ocen,
+    COUNT(o.id) AS liczba_ocen
+FROM przedmioty p
+JOIN oceny o ON p.id = o.przedmiot_id
+GROUP BY p.id, p.nazwa
+ORDER BY srednia_ocen ASC;
+
+- kw4:
+WITH Ponumerowane AS (
+    SELECT
+        o.uczen_id,
+        o.ocena,
+        ROW_NUMBER() OVER (PARTITION BY o.uczen_id ORDER BY o.data DESC, o.id DESC) AS rn
+    FROM oceny o
+)
+SELECT
+    u.id,
+    u.imie,
+    u.nazwisko,
+    ROUND(AVG(p.ocena), 2) AS srednia_ogolna,
+    ROUND(AVG(CASE WHEN p.rn <= 3 THEN p.ocena END), 2) AS srednia_ostatnie_3
+FROM uczniowie u
+JOIN Ponumerowane p ON u.id = p.uczen_id
+GROUP BY u.id, u.imie, u.nazwisko
+HAVING COUNT(*) >= 3
+   AND AVG(CASE WHEN p.rn <= 3 THEN p.ocena END) > AVG(p.ocena);
+
+Zadanie 4 (Trudny - Procedury składowane):
+- kw1:
+DELIMITER $
+CREATE PROCEDURE DodajOceneZWalidacja(
+    IN p_uczen_id INT,
+    IN p_przedmiot_id INT,
+    IN p_ocena INT
+)
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM uczniowie WHERE id = p_uczen_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Uczeń nie istnieje';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM przedmioty WHERE id = p_przedmiot_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Przedmiot nie istnieje';
+    END IF;
+    IF p_ocena < 1 OR p_ocena > 6 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ocena musi być z zakresu 1-6';
+    END IF;
+
+    INSERT INTO oceny (uczen_id, przedmiot_id, ocena, data)
+    VALUES (p_uczen_id, p_przedmiot_id, p_ocena, CURDATE());
+    SELECT 'Ocena została dodana' AS status;
+END$
+DELIMITER ;
+
+- kw2:
+DELIMITER $
+CREATE PROCEDURE SredniaUczniaWPrzedziale(
+    IN p_uczen_id INT,
+    IN p_data_od DATE,
+    IN p_data_do DATE
+)
+BEGIN
+    SELECT u.id, u.imie, u.nazwisko,
+           COUNT(o.id) AS liczba_ocen,
+           ROUND(AVG(o.ocena), 2) AS srednia
+    FROM uczniowie u
+    LEFT JOIN oceny o ON u.id = o.uczen_id
+        AND (p_data_od IS NULL OR o.data >= p_data_od)
+        AND (p_data_do IS NULL OR o.data <= p_data_do)
+    WHERE u.id = p_uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko;
+END$
+DELIMITER ;
+
+- kw3:
+DELIMITER $
+CREATE PROCEDURE RaportSemestralnyKlasy(IN p_klasa VARCHAR(10))
+BEGIN
+    SELECT u.id, u.imie, u.nazwisko,
+           COUNT(o.id) AS liczba_ocen,
+           ROUND(AVG(o.ocena), 2) AS srednia_ocen,
+           MIN(o.ocena) AS najnizsza,
+           MAX(o.ocena) AS najwyzsza
+    FROM uczniowie u
+    LEFT JOIN oceny o ON u.id = o.uczen_id
+    WHERE u.klasa = p_klasa
+    GROUP BY u.id, u.imie, u.nazwisko
+    ORDER BY srednia_ocen DESC;
+END$
+DELIMITER ;
+
+- kw4:
+DELIMITER $
+CREATE PROCEDURE PromujUczniow()
+BEGIN
+    UPDATE uczniowie
+    SET klasa = CASE
+        WHEN CAST(LEFT(klasa, 1) AS UNSIGNED) >= 4 THEN 'Absolwent'
+        ELSE CONCAT(CAST(LEFT(klasa, 1) AS UNSIGNED) + 1, SUBSTRING(klasa, 2))
+    END
+    WHERE klasa REGEXP '^[0-9]+';
+END$
+DELIMITER ;
+
+Zadanie 5 (Trudny - Triggery):
+- kw1:
+DELIMITER $
+CREATE TRIGGER ustaw_date_oceny
+BEFORE INSERT ON oceny
+FOR EACH ROW
+BEGIN
+    IF NEW.data IS NULL THEN
+        SET NEW.data = CURDATE();
+    END IF;
+END$
+DELIMITER ;
+
+- kw2:
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    tabela VARCHAR(50),
+    akcja VARCHAR(20),
+    rekord_id INT,
+    uzytkownik VARCHAR(100),
+    data_czas DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+DELIMITER $
+CREATE TRIGGER log_dodania_oceny
+AFTER INSERT ON oceny
+FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log (tabela, akcja, rekord_id, uzytkownik)
+    VALUES ('oceny', 'INSERT', NEW.id, CURRENT_USER());
+END$
+DELIMITER ;
+
+- kw3:
+DELIMITER $
+CREATE TRIGGER blokuj_usuniecie_ucznia_z_ocenami
+BEFORE DELETE ON uczniowie
+FOR EACH ROW
+BEGIN
+    IF EXISTS (SELECT 1 FROM oceny WHERE uczen_id = OLD.id) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Nie można usunąć ucznia, który posiada oceny';
+    END IF;
+END$
+DELIMITER ;
+
+- kw4:
+CREATE TABLE IF NOT EXISTS oceny_historia (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    ocena_id INT NOT NULL,
+    stara_ocena INT NOT NULL,
+    nowa_ocena INT NOT NULL,
+    data_zmiany DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+DELIMITER $
+CREATE TRIGGER historia_zmian_oceny
+AFTER UPDATE ON oceny
+FOR EACH ROW
+BEGIN
+    IF OLD.ocena <> NEW.ocena THEN
+        INSERT INTO oceny_historia (ocena_id, stara_ocena, nowa_ocena)
+        VALUES (NEW.id, OLD.ocena, NEW.ocena);
+    END IF;
+END$
+DELIMITER ;
+
+Zadanie 6 (Ekspert - Transakcje i optymalizacja):
+- kw1:
+DELIMITER $
+CREATE PROCEDURE PrzeniesUcznia(
+    IN p_uczen_id INT,
+    IN p_nowa_klasa VARCHAR(10)
+)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        SELECT 'Błąd - wycofano transakcję' AS status;
+    END;
+
+    START TRANSACTION;
+    IF EXISTS (SELECT 1 FROM uczniowie WHERE id = p_uczen_id) THEN
+        UPDATE uczniowie SET klasa = p_nowa_klasa WHERE id = p_uczen_id;
+        COMMIT;
+        SELECT 'Uczeń został przeniesiony' AS status;
+    ELSE
+        ROLLBACK;
+        SELECT 'Uczeń nie istnieje - wycofano transakcję' AS status;
+    END IF;
+END$
+DELIMITER ;
+
+- kw2:
+EXPLAIN SELECT u.imie, u.nazwisko, AVG(o.ocena)
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+WHERE u.klasa = '1A'
+GROUP BY u.id, u.imie, u.nazwisko;
+
+CREATE INDEX idx_uczniowie_klasa ON uczniowie(klasa);
+CREATE INDEX idx_oceny_uczen_przedmiot ON oceny(uczen_id, przedmiot_id);
+
+EXPLAIN SELECT u.imie, u.nazwisko, AVG(o.ocena)
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+WHERE u.klasa = '1A'
+GROUP BY u.id, u.imie, u.nazwisko;
+
+- kw3:
+SELECT 'Uczniowie' AS kategoria, COUNT(*) AS liczba FROM uczniowie
+UNION ALL
+SELECT 'Nauczyciele' AS kategoria, COUNT(*) AS liczba FROM nauczyciele
+UNION ALL
+SELECT 'Przedmioty' AS kategoria, COUNT(*) AS liczba FROM przedmioty
+UNION ALL
+SELECT 'Oceny' AS kategoria, COUNT(*) AS liczba FROM oceny;
+
+- kw4 (MySQL nie ma natywnego MATERIALIZED VIEW, realizujemy go tabelą + procedurą odświeżającą):
+CREATE TABLE IF NOT EXISTS mv_srednie_uczniow (
+    uczen_id INT PRIMARY KEY,
+    imie VARCHAR(50),
+    nazwisko VARCHAR(50),
+    klasa VARCHAR(10),
+    srednia DECIMAL(4,2),
+    ostatnia_aktualizacja DATETIME
+);
+
+DELIMITER $
+CREATE PROCEDURE OdswiezMVSrednie()
+BEGIN
+    TRUNCATE TABLE mv_srednie_uczniow;
+    INSERT INTO mv_srednie_uczniow (uczen_id, imie, nazwisko, klasa, srednia, ostatnia_aktualizacja)
+    SELECT u.id, u.imie, u.nazwisko, u.klasa, ROUND(AVG(o.ocena), 2), NOW()
+    FROM uczniowie u
+    LEFT JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko, u.klasa;
+END$
+DELIMITER ;
+
+Zadanie 7 (Ekspert - System raportowania):
+- kw1:
+CREATE OR REPLACE VIEW top_students AS
+SELECT u.id, u.imie, u.nazwisko, u.klasa, ROUND(AVG(o.ocena), 2) AS srednia
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+GROUP BY u.id, u.imie, u.nazwisko, u.klasa
+ORDER BY srednia DESC
+LIMIT 10;
+
+- kw2:
+CREATE OR REPLACE VIEW struggling_students AS
+SELECT u.id, u.imie, u.nazwisko, u.klasa, ROUND(AVG(o.ocena), 2) AS srednia
+FROM uczniowie u
+JOIN oceny o ON u.id = o.uczen_id
+GROUP BY u.id, u.imie, u.nazwisko, u.klasa
+HAVING AVG(o.ocena) < 3.0;
+
+- kw3:
+CREATE OR REPLACE VIEW subject_difficulty AS
+SELECT p.id, p.nazwa AS przedmiot, ROUND(AVG(o.ocena), 2) AS srednia, COUNT(o.id) AS liczba_ocen
+FROM przedmioty p
+LEFT JOIN oceny o ON p.id = o.przedmiot_id
+GROUP BY p.id, p.nazwa
+ORDER BY srednia ASC;
+
+- kw4:
+DELIMITER $
+CREATE PROCEDURE PelnyRaportUcznia(IN p_uczen_id INT)
+BEGIN
+    SELECT u.id, u.imie, u.nazwisko, u.klasa, u.data_urodzenia,
+           COUNT(o.id) AS liczba_ocen,
+           ROUND(AVG(o.ocena), 2) AS srednia_ogolna
+    FROM uczniowie u
+    LEFT JOIN oceny o ON u.id = o.uczen_id
+    WHERE u.id = p_uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko, u.klasa, u.data_urodzenia;
+
+    SELECT p.nazwa AS przedmiot, o.ocena, o.data,
+           CONCAT(n.imie, ' ', n.nazwisko) AS nauczyciel
+    FROM oceny o
+    JOIN przedmioty p ON o.przedmiot_id = p.id
+    JOIN nauczyciele n ON p.nauczyciel_id = n.id
+    WHERE o.uczen_id = p_uczen_id
+    ORDER BY o.data DESC;
+END$
+DELIMITER ;
+
+- kw5:
+CREATE TABLE IF NOT EXISTS archiwum_semestru (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    uczen_id INT NOT NULL,
+    imie VARCHAR(50),
+    nazwisko VARCHAR(50),
+    klasa VARCHAR(10),
+    srednia_koncowa DECIMAL(4,2),
+    status_ucznia VARCHAR(50),
+    data_archiwizacji DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+DELIMITER $
+CREATE PROCEDURE end_of_semester()
+BEGIN
+    -- Średnie końcowe wszystkich uczniów
+    SELECT u.id, u.imie, u.nazwisko, u.klasa, ROUND(AVG(o.ocena), 2) AS srednia_koncowa
+    FROM uczniowie u
+    LEFT JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko, u.klasa;
+
+    -- Lista wyróżnień (średnia >= 4.75)
+    SELECT u.id, u.imie, u.nazwisko, u.klasa, ROUND(AVG(o.ocena), 2) AS srednia
+    FROM uczniowie u
+    JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko, u.klasa
+    HAVING AVG(o.ocena) >= 4.75;
+
+    -- Uczniowie wymagający wsparcia (średnia < 3.0)
+    SELECT u.id, u.imie, u.nazwisko, u.klasa, ROUND(AVG(o.ocena), 2) AS srednia
+    FROM uczniowie u
+    JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko, u.klasa
+    HAVING AVG(o.ocena) < 3.0;
+
+    -- Archiwizacja danych semestru
+    INSERT INTO archiwum_semestru (uczen_id, imie, nazwisko, klasa, srednia_koncowa, status_ucznia)
+    SELECT u.id, u.imie, u.nazwisko, u.klasa,
+           ROUND(AVG(o.ocena), 2),
+           CASE
+               WHEN AVG(o.ocena) >= 4.75 THEN 'Wyróżnienie'
+               WHEN AVG(o.ocena) < 3.0 THEN 'Wymaga wsparcia'
+               ELSE 'Zaliczył'
+           END
+    FROM uczniowie u
+    LEFT JOIN oceny o ON u.id = o.uczen_id
+    GROUP BY u.id, u.imie, u.nazwisko, u.klasa;
+END$
+DELIMITER ;
