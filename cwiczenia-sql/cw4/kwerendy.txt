@@ -15,10 +15,10 @@ Zadanie 2 (Łatwy - Filtrowanie i wyszukiwanie):
 - kw5: SELECT * FROM oceny WHERE data >= DATE_SUB(CURDATE(), INTERVAL 30 DAY);
 
 Zadanie 3 (Średni - Dodawanie i modyfikacja):
-- kw1: INSERT INTO uczniowie (imie, nazwisko, klasa, data_urodzenia) VALUES ('Antoni', 'Styczeń', '3A', '2009-10-30');
+- kw1: INSERT INTO uczniowie (imie, nazwisko, klasa, data_urodzenia) VALUES ('Antoni', 'Styczeń', '4TF', '2009-10-30');
 - kw2: INSERT INTO nauczyciele (imie, nazwisko, przedmiot) VALUES ('Marek', 'Nowakowski', 'Informatyka');
 - kw3: INSERT INTO przedmioty (nazwa, nauczyciel_id) SELECT 'Programowanie', id FROM nauczyciele WHERE imie = 'Marek' AND nazwisko = 'Nowakowski' LIMIT 1;
-- kw4: UPDATE uczniowie SET klasa = '4A' WHERE imie = 'Antoni' AND nazwisko = 'Styczeń';
+- kw4: UPDATE uczniowie SET klasa = '4TF' WHERE imie = 'Antoni' AND nazwisko = 'Styczeń';
 - kw5: INSERT INTO oceny (uczen_id, przedmiot_id, ocena, data) VALUES ((SELECT id FROM uczniowie WHERE imie = 'Antoni' AND nazwisko = 'Styczeń' LIMIT 1), (SELECT id FROM przedmioty WHERE nazwa = 'Programowanie' LIMIT 1), 6, CURDATE());
 
 Zadanie 4 (Średni - Zapytania z JOIN):
